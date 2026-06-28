@@ -1,0 +1,82 @@
+name: Build App With Pake CLI
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: 'App Name (e.g. ChatGPT)'
+        required: true
+        default: 'ChatGPT'
+      url:
+        description: 'App URL (e.g. https://chatgpt.com)'
+        required: true
+        default: 'https://chatgpt.com'
+      width:
+        description: 'Window Width (optional)'
+        required: false
+        default: '1200'
+      height:
+        description: 'Window Height (optional)'
+        required: false
+        default: '800'
+      icon:
+        description: 'Icon URL (.png or .ico) (optional)'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    name: Build Pake App
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install Pake CLI
+        run: npm install -g pake-cli
+
+      - name: Install system dependencies (Linux only)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Download custom icon
+        if: ${{ github.event.inputs.icon != '' }}
+        shell: bash
+        run: |
+          curl -Lo app-icon.png "${{ github.event.inputs.icon }}"
+
+      - name: Build App with Pake
+        shell: bash
+        run: |
+          ICON_ARG=""
+          if [ -f "app-icon.png" ]; then
+            ICON_ARG="--icon app-icon.png"
+          fi
+          pake "${{ github.event.inputs.url }}" \
+            --name "${{ github.event.inputs.name }}" \
+            --width "${{ github.event.inputs.width }}" \
+            --height "${{ github.event.inputs.height }}" \
+            $ICON_ARG
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pake-App-${{ matrix.os }}
+          path: |
+            *.dmg
+            *.app
+            *.exe
+            *.deb
+            *.AppImage
+          if-no-files-found: warn
